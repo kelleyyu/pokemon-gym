@@ -794,8 +794,8 @@ PW.store = (function () {
     save();
     return t;
   }
-  function undoTask(id) {
-    const t = updateTask(id, { done: false, doneAt: '', feeling: '', note: '', onTime: undefined, updatedAt: Date.now() });
+  function undoTask(id, dateStr) {
+    const t = updateTask(id, { done: false, doneAt: '', feeling: '', note: '', onTime: undefined, updatedAt: Date.now() }, dateStr);
     return t;
   }
 
