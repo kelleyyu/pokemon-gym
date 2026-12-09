@@ -64,11 +64,13 @@ PW.viewTasks = (function () {
         ov.quizLeft > 0 ? '可挑战' : '已用完', '#/adventure') +
       '</div>';
 
-    // 录入区（纯文字录入，不使用照片识别）
-    const inbox = '<div class="card" style="margin-top:16px">' +
-      '<div class="card-h"><h3>✏️ 录入今天的作业</h3></div>' +
+    // 录入区（纯文字录入，不使用照片识别）——支持当天录入与历史日期补录
+    const makeUp = !isToday();
+    const inbox = '<div class="card" style="margin-top:16px' + (makeUp ? ';border-color:#f0c36d;background:#fffdf7' : '') + '">' +
+      '<div class="card-h"><h3>' + (makeUp ? '🗓️ 补录 ' + dateKey() + ' 的作业' : '✏️ 录入今天的作业') + '</h3></div>' +
+      (makeUp ? '<p class="small muted" style="margin:6px 0 0">这天忘记录？在下面添加即可，会补到该日期下。</p>' : '') +
       '<div class="row" style="margin-top:12px">' +
-      '<input class="input" id="quickAdd" placeholder="快速添加一项作业，回车确认…" style="flex:1;min-width:180px">' +
+      '<input class="input" id="quickAdd" placeholder="' + (makeUp ? '补录一项作业，回车确认…' : '快速添加一项作业，回车确认…') + '" style="flex:1;min-width:180px">' +
       '<button class="btn btn-primary" id="btnQuickAdd">添加</button>' +
       '</div>' +
       '<div class="row" style="margin-top:10px;justify-content:space-between;align-items:center">' +
@@ -121,7 +123,7 @@ PW.viewTasks = (function () {
       '<div class="row" style="margin-bottom:14px"><div class="chips" id="tagFilter">' + tagChips + '</div>' +
       '<span class="spacer"></span><div class="chips" id="stateFilter">' + stateChips + '</div></div>' +
       listHtml + '</div>' +
-      (isToday() ? inbox : '') +
+      inbox +
       statsDashboard() + '</div>';
   }
 
@@ -191,7 +193,7 @@ PW.viewTasks = (function () {
         if (!t) return;
         if (t.done) {
           U.confirmBox('取消这项完成记录？', '取消后不会退回已获得的金币和星星。', '取消完成', () => {
-            PW.store.undoTask(id); PW.app.rerender();
+            PW.store.undoTask(id, dateKey()); PW.app.rerender();
           }, 'btn-red');
           return;
         }
@@ -269,9 +271,8 @@ PW.viewTasks = (function () {
       };
     });
 
-    if (!isToday()) return;
-
-    U.$('#btnPasteText', root).onclick = (e) => { e.stopPropagation(); openPasteModal(); };
+    // 录入按钮在「今天」与「历史补录」两种视图下都绑定
+    U.$('#btnPasteText', root).onclick = (e) => { e.stopPropagation(); openPasteModal(null, dateKey()); };
 
     const q = U.$('#quickAdd', root);
     const doAdd = () => {
@@ -279,9 +280,9 @@ PW.viewTasks = (function () {
       if (!v) return;
       const parsed = PW.subjects.parseText(v);
       const item = parsed[0] || { title: v, subject: PW.subjects.detectSubject(v), tag: PW.subjects.detectTag(v) };
-      PW.store.addTasks([{ title: item.title, subject: item.subject, tag: item.tag, source: 'manual' }]);
+      PW.store.addTasks([{ title: item.title, subject: item.subject, tag: item.tag, source: 'manual' }], dateKey());
       q.value = '';
-      U.toast('已添加：' + item.title, 'good');
+      U.toast((isToday() ? '已添加：' : '已补录到 ' + dateKey() + '：') + item.title, 'good');
       PW.app.rerender();
     };
     U.$('#btnQuickAdd', root).onclick = doAdd;
@@ -521,10 +522,13 @@ PW.viewTasks = (function () {
   }
 
   /* ---------------- 粘贴文字 ---------------- */
-  function openPasteModal(prefill) {
+  function openPasteModal(prefill, dateStr) {
+    dateStr = dateStr || dateKey();
+    const isMakeup = dateStr !== U.todayStr();
     U.modal({
       title: '粘贴作业文字',
-      sub: '把老师发的作业内容粘进来，我会自动拆分并按科目分类',
+      sub: isMakeup ? '补录到 ' + dateStr + '：把老师发的作业内容粘进来，自动拆分并按科目分类'
+        : '把老师发的作业内容粘进来，我会自动拆分并按科目分类',
       body: '<textarea class="input" id="pasteArea" style="min-height:160px" placeholder="例如：&#10;语文：抄写生字2遍，背诵古诗《静夜思》&#10;数学：练习册P23，口算20题&#10;英语：Unit3单词听读10分钟">' + U.esc(prefill || '') + '</textarea>',
       ops: [
         { text: '取消', cls: 'btn-ghost' },
@@ -534,7 +538,7 @@ PW.viewTasks = (function () {
             const items = PW.subjects.parseText(txt);
             if (!items.length) { U.toast('没识别到内容，检查一下文字吧', 'warn'); return; }
             close();
-            openReviewModal(items, 'manual');
+            openReviewModal(items, 'manual', null, dateStr);
           }
         }
       ]
@@ -542,7 +546,9 @@ PW.viewTasks = (function () {
   }
 
   /* ---------------- 识别结果确认（来源：粘贴文字 / 快速添加，均为纯文字） ---------------- */
-  function openReviewModal(items, source, raw) {
+  function openReviewModal(items, source, raw, dateStr) {
+    dateStr = dateStr || dateKey();
+    const isMakeup = dateStr !== U.todayStr();
     const OCR_SUBS = [
       { key: 'chinese', name: '📖 语文' }, { key: 'math', name: '➗ 数学' },
       { key: 'english', name: '🔤 英语' }, { key: 'other', name: '📌 其他' }
@@ -562,14 +568,14 @@ PW.viewTasks = (function () {
 
     U.modal({
       title: '识别到 ' + items.length + ' 项作业',
-      sub: '已自动分好科目和标签，检查一下就可以加入今日任务',
+      sub: '已自动分好科目和标签，检查一下就可以' + (isMakeup ? '补录到 ' + dateStr : '加入今日任务'),
       body: '<div style="max-height:46vh;overflow:auto">' + rows + '</div>' +
         (raw ? '<details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">查看识别原文</summary>' +
           '<div class="card small" style="margin-top:8px;white-space:pre-wrap;max-height:140px;overflow:auto">' + U.esc(raw) + '</div></details>' : ''),
       ops: [
         { text: '取消', cls: 'btn-ghost', onClick: (close) => { close(); } },
         {
-          text: '加入今日任务', cls: 'btn-primary', onClick: (close, card) => {
+          text: isMakeup ? '补录到 ' + dateStr : '加入今日任务', cls: 'btn-primary', onClick: (close, card) => {
             const picked = [];
             items.forEach((it, i) => {
               const ck = U.$('[data-ck="' + i + '"]', card);
@@ -582,10 +588,10 @@ PW.viewTasks = (function () {
               });
             });
             if (!picked.length) { U.toast('至少勾选一项吧～', 'warn'); return; }
-            const n = PW.store.addTasks(picked);
+            const n = PW.store.addTasks(picked, dateStr);
             close();
             PW.app.rerender();
-            U.toast('已加入 ' + n + ' 项作业！', 'good');
+            U.toast((isMakeup ? '已补录 ' + n + ' 项到 ' + dateStr : '已加入 ' + n + ' 项作业') + '！', 'good');
 
           }
         }
