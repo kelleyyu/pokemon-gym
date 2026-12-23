@@ -671,6 +671,9 @@ PW.viewSettings = (function () {
         subject: U.$('#ctSub', root).value,
         tag: U.$('#ctTag', root).value,
         repeat: rpt,
+        startDate: U.todayStr(),
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
         active: true
       };
       if (rpt === 'week') {
