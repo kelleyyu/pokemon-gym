@@ -11,6 +11,7 @@ PW.viewTasks = (function () {
   let rangeEnd = '';   // 统计区间结束
 
   const FEELINGS = ['很轻松 😄', '正常 🙂', '有点难 😅', '需要帮助 🙋', '还没弄懂 🤔'];
+  const CUOTI_URL = 'https://cuoti-workbench-71068.app.workbuddy.host/?sharecode=P22EPIN4EY';
 
   function hourOptions(init) {
     const h = parseInt((init || '').split(':')[0], 10) || new Date().getHours();
@@ -62,6 +63,7 @@ PW.viewTasks = (function () {
         ov.sportsDone ? '已完成' : '待打卡', '#/sports') +
       dcard('d-quiz', '⚔️', '闯关冒险', '今日还剩 ' + ov.quizLeft + ' 次',
         ov.quizLeft > 0 ? '可挑战' : '已用完', '#/adventure') +
+      dcard('d-cuoti', '📝', '错题库', '错题收录 · 查漏补缺', '去练习', CUOTI_URL) +
       '</div>';
 
     // 录入区（纯文字录入，不使用照片识别）——支持当天录入与历史日期补录
@@ -164,7 +166,11 @@ PW.viewTasks = (function () {
 
   /* ---------------- 交互 ---------------- */
   function mount(root) {
-    U.$$('[data-go]', root).forEach((b) => (b.onclick = () => (location.hash = b.dataset.go)));
+    U.$$('[data-go]', root).forEach((b) => (b.onclick = () => {
+      const go = b.dataset.go;
+      if (/^https?:\/\//i.test(go)) location.href = go;
+      else location.hash = go;
+    }));
 
 
     U.$$('#subFilter .chip', root).forEach((c) => (c.onclick = () => { filterSubject = c.dataset.sub; PW.app.rerender(); }));
