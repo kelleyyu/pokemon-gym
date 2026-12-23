@@ -233,28 +233,44 @@ PW.viewTasks = (function () {
           return;
         }
 
-        /* 真正的重复任务：输密码后可选择今天不显示 / 取消整组。家庭重复任务也在这里删，不进家长发布卡片。 */
+        /* 真正的重复任务：输密码后可选择 今天不显示 / 取消今天及以后重复 / 取消全部重复。
+           家庭重复任务也在这里删，不进家长发布卡片。 */
+        const rcChoice = (mode, label, desc, cls) =>
+          '<button type="button" class="btn btn-block rc-choice ' + cls + '" data-rcmode="' + mode + '">' +
+          label + '<span class="rc-choice-desc">' + desc + '</span></button>';
         U.modal({
           title: '删除重复任务',
           sub: U.esc(t.title),
           body: '<p class="small muted">这是一条重复任务，你想怎么处理？</p>' +
-            '<div class="field"><label>管理密码</label><input class="input" id="delTaskPin" type="password" inputmode="numeric" maxlength="8" placeholder="管理配置密码" style="text-align:center;letter-spacing:4px"></div>',
-          ops: [
-            { text: '今天不显示', cls: 'btn-ghost', onClick: (c, card) => {
-              const v = U.$('#delTaskPin', card).value;
-              if (v !== PW.store.state.config.pin) { U.toast('密码不对哦', 'warn'); return; }
-              PW.store.skipRecurringDay(t.customId, dateKey());
-              PW.store.removeTask(b.dataset.del, dateKey(), { force: true });
-              c(); PW.app.rerender(); U.toast('今天已隐藏，之后还会照常出现', 'good');
-            }},
-            { text: '取消整组重复', cls: 'btn-red', onClick: (c, card) => {
-              const v = U.$('#delTaskPin', card).value;
-              if (v !== PW.store.state.config.pin) { U.toast('密码不对哦', 'warn'); return; }
-              PW.store.removeRecurringDef(t.customId);
-              PW.store.removeTask(b.dataset.del, dateKey(), { force: true });
-              c(); PW.app.rerender(); U.toast('已取消整组重复任务', 'good');
-            }}
-          ]
+            '<div class="field"><label>管理密码</label><input class="input" id="delTaskPin" type="password" inputmode="numeric" maxlength="8" placeholder="管理配置密码" style="text-align:center;letter-spacing:4px"></div>' +
+            rcChoice('day', '今天不显示', '只隐藏这一天，之后照常出现', 'btn-ghost') +
+            rcChoice('from', '取消今天及以后重复', '保留之前记录，从当天起不再出现', 'btn-orange') +
+            rcChoice('all', '取消全部重复', '删除重复任务及所有日期的记录', 'btn-red'),
+          ops: [{ text: '取消', cls: 'btn-ghost' }],
+          onMount: (card, close) => {
+            U.$$('[data-rcmode]', card).forEach((btn) => {
+              btn.onclick = () => {
+                const v = U.$('#delTaskPin', card).value;
+                if (v !== PW.store.state.config.pin) { U.toast('密码不对哦', 'warn'); return; }
+                const mode = btn.dataset.rcmode;
+                if (mode === 'day') {
+                  PW.store.skipRecurringDay(t.customId, dateKey());
+                  PW.store.removeTask(b.dataset.del, dateKey(), { force: true });
+                  close(); PW.app.rerender();
+                  U.toast('今天已隐藏，之后还会照常出现', 'good');
+                } else if (mode === 'from') {
+                  PW.store.stopRecurringFrom(t.customId, dateKey());
+                  close(); PW.app.rerender();
+                  U.toast('已取消 ' + dateKey() + ' 及以后的重复，之前记录保留', 'good');
+                } else {
+                  PW.store.removeRecurringDef(t.customId);
+                  PW.store.removeTask(b.dataset.del, dateKey(), { force: true });
+                  close(); PW.app.rerender();
+                  U.toast('已取消全部重复（含所有日期记录）', 'good');
+                }
+              };
+            });
+          }
         });
       };
     });
@@ -473,7 +489,7 @@ PW.viewTasks = (function () {
       '<div class="field" style="display:none" id="rcYearWrap"><label>每年几月几号</label>' +
       '<div class="row"><select class="input" id="rcYearMonth">' + monthOpts + '</select>' +
       '<input class="input" id="rcYearDay" type="number" min="1" max="31" value="' + todayDate + '" style="max-width:120px"></div></div>' +
-      '<p class="hint">设置后，任务会在对应日期自动出现在「今日任务」，每天独立打卡。可随时在任务右侧删除（今天不显示 / 取消整组）。</p>';
+      '<p class="hint">设置后，任务会在对应日期自动出现在「今日任务」，每天独立打卡。可随时在任务右侧删除（今天不显示 / 取消今天及以后重复 / 取消全部重复）。</p>';
 
     U.modal({
       title: '🔁 添加重复任务',
