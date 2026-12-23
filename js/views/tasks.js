@@ -489,7 +489,7 @@ PW.viewTasks = (function () {
       '<div class="field" style="display:none" id="rcYearWrap"><label>每年几月几号</label>' +
       '<div class="row"><select class="input" id="rcYearMonth">' + monthOpts + '</select>' +
       '<input class="input" id="rcYearDay" type="number" min="1" max="31" value="' + todayDate + '" style="max-width:120px"></div></div>' +
-      '<p class="hint">设置后，任务会在对应日期自动出现在「今日任务」，每天独立打卡。可随时在任务右侧删除（今天不显示 / 取消今天及以后重复 / 取消全部重复）。</p>';
+      '<p class="hint">设置后，任务从当天起在对应日期自动出现在「今日任务」，每天独立打卡，不会倒灌以前的日期。可随时在任务右侧删除（今天不显示 / 取消今天及以后重复 / 取消全部重复）。</p>';
 
     U.modal({
       title: '🔁 添加重复任务',
