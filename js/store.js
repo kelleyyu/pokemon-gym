@@ -372,6 +372,7 @@ PW.store = (function () {
 
   function customTaskDue(ct, dateStr) {
     if (ct.active === false) return false;
+    if (ct.stopFrom && dateStr >= ct.stopFrom) return false;  // 从该日起取消重复（含当日）
     if (ct.skipDates && ct.skipDates.indexOf(dateStr) >= 0) return false;
     const p = dateStr.split('-');
     const d = new Date(+p[0], +p[1] - 1, +p[2]);
@@ -587,6 +588,29 @@ PW.store = (function () {
         if (removedId) recordDelete(removedId);  // 墓碑该天实例，跨端同步也不再复活
       }
     }
+    save();
+    return true;
+  }
+  /** 从某天起停止这条重复任务（含当天），保留该天之前的历史任务与完成记录。
+     YYYY-MM-DD 字典序即时间序；清理后续已注入实例并写墓碑，防多端同步后复活。 */
+  function stopRecurringFrom(customId, fromDateStr) {
+    const ct = (state.config.customTasks || []).find((x) => x.id === customId);
+    if (!ct || !fromDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(fromDateStr)) return false;
+    ct.stopFrom = fromDateStr;
+    ct.updatedAt = Date.now();
+    touchConfig();
+    Object.keys(state.tasks).forEach((d) => {
+      if (d < fromDateStr) return;                 // 之前的历史记录全部保留
+      const l = state.tasks[d];
+      if (!Array.isArray(l)) return;
+      const keep = [];
+      l.forEach((t) => {
+        if (t.customId === customId || (t.id && t.id === 'ct_' + customId + '_' + d)) {
+          if (t.id) recordDelete(t.id);            // 墓碑该天实例，跨端同步也不再复活
+        } else keep.push(t);
+      });
+      if (keep.length !== l.length) state.tasks[d] = keep;
+    });
     save();
     return true;
   }
@@ -1884,7 +1908,7 @@ PW.store = (function () {
     load, save, replaceAll, resetAll, on, emit, defaultConfig, touchConfig,
     award, spend, log,
     todayKey, tasksOf, addTasks, updateTask, removeTask, completeTask, updateTaskCompletion, undoTask, customTaskDue,
-    addRecurringTask, removeRecurringDef, repeatDetail, skipRecurringDay,
+    addRecurringTask, removeRecurringDef, repeatDetail, skipRecurringDay, stopRecurringFrom,
     trashRecord, getTrash, restoreTrash, purgeTrash, emptyTrash,
     addMistake, getMistakes, fixMistake, toggleMistake, deleteMistake, clearFixedMistakes,
     addRedeemLog, getRedeemLog,
