@@ -209,6 +209,8 @@ PW.store = (function () {
       healEvolvedPets(state.pet);
       /* 一次性补发存量已达“最高形态 + 成长满”的宝可梦 10 星奖励 */
       grantMaxedRewards();
+      /* 重复任务生效起始日迁移 + 清理被误注入到设置日之前的历史实例 */
+      migrateRecurringStart();
     } catch (e) { console.warn('读取本地数据失败', e); }
     /* localStorage 被清时，从 cookie 恢复身份（syncKey/PIN/云配置），使启动可自动重连云端 */
     restoreIdentity();
@@ -250,6 +252,7 @@ PW.store = (function () {
         return (t.at || 0) > emptiedAt && purged.indexOf(t.id) < 0;
       });
     }
+    migrateRecurringStart();
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     persistIdentity();
     emit();
@@ -372,6 +375,8 @@ PW.store = (function () {
 
   function customTaskDue(ct, dateStr) {
     if (ct.active === false) return false;
+    /* 重复任务只从设置当天起生效，绝不回溯注入到设置前的历史日期（历史作业无法补做） */
+    if (ct.repeat !== 'once' && ct.startDate && dateStr < ct.startDate) return false;
     if (ct.stopFrom && dateStr >= ct.stopFrom) return false;  // 从该日起取消重复（含当日）
     if (ct.skipDates && ct.skipDates.indexOf(dateStr) >= 0) return false;
     const p = dateStr.split('-');
@@ -397,6 +402,65 @@ PW.store = (function () {
     const max = new Date(year, month, 0).getDate(); // 该月天数
     if (md > max) md = max;
     return md;
+  }
+  /** 推断重复任务的生效起始日：优先显式 startDate，其次定义创建时间，
+     老数据没有这两个字段时取该定义最早实例 createdAt，避免把设置前的历史日期倒灌任务。 */
+  function recurringStartOf(ct) {
+    if (ct && ct.startDate && /^\d{4}-\d{2}-\d{2}$/.test(ct.startDate)) return ct.startDate;
+    if (ct && ct.createdAt) {
+      const d = new Date(ct.createdAt);
+      if (!isNaN(d.getTime())) return U.todayStr(d);
+    }
+    let minTs = 0;
+    const cid = ct && ct.id;
+    Object.keys(state.tasks || {}).forEach((d) => {
+      const l = state.tasks[d];
+      if (!Array.isArray(l)) return;
+      l.forEach((t) => {
+        if (t && t.customId === cid && t.createdAt && (!minTs || t.createdAt < minTs)) minTs = t.createdAt;
+      });
+    });
+    return minTs ? U.todayStr(new Date(minTs)) : todayKey();
+  }
+  /** 老数据迁移：补齐 startDate；并清理生效日之前被误注入的未完成实例（写墓碑防跨端复活）。
+     已完成的真实历史记录一律保留，绝不误删。 */
+  function migrateRecurringStart() {
+    let changed = false;
+    (state.config && state.config.customTasks || []).forEach((ct) => {
+      if (!ct || !ct.id || ct.repeat === 'once') return;
+      if (!ct.startDate || !/^\d{4}-\d{2}-\d{2}$/.test(ct.startDate)) {
+        ct.startDate = recurringStartOf(ct);
+        ct.updatedAt = Date.now();
+        changed = true;
+      }
+    });
+    const starts = new Map();
+    (state.config && state.config.customTasks || []).forEach((ct) => {
+      if (ct && ct.id && ct.startDate) starts.set(ct.id, ct.startDate);
+    });
+    if (starts.size) {
+      Object.keys(state.tasks || {}).forEach((d) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+        const l = state.tasks[d];
+        if (!Array.isArray(l)) return;
+        let removed = false;
+        const keep = l.filter((t) => {
+          const sd = t && t.customId && starts.get(t.customId);
+          if (sd && d < sd && !(t.done === true)) {
+            if (t.id) recordDelete(t.id);
+            removed = true;
+            return false;
+          }
+          return true;
+        });
+        if (removed) { state.tasks[d] = keep; changed = true; }
+      });
+    }
+    if (changed) {
+      touchConfig();
+      save({ silent: true, noBump: true });
+    }
+    return changed;
   }
 
   /** 获取某天任务列表（自动注入家长自定义任务） */
@@ -532,6 +596,9 @@ PW.store = (function () {
       subject: def.subject || 'other',
       tag: def.tag || 'home',
       repeat: def.repeat,
+      startDate: def.startDate || U.todayStr(),   // 只从设置当天起生效，不回溯历史日期
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
       active: true,
       locked: false,
       source: 'manual'
