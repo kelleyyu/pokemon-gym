@@ -209,7 +209,7 @@ textarea.input{min-height:84px;resize:vertical}
 .empty .e-ico{font-size:46px;display:block;margin-bottom:10px;filter:grayscale(.15)}
 
 /* ================= 每日打卡条 ================= */
-.daily-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.daily-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .d-card{
   border-radius:var(--r-md);padding:14px;color:#fff;position:relative;overflow:hidden;cursor:pointer;
   box-shadow:var(--sh-1);border:none;text-align:left;transition:.16s
@@ -226,6 +226,7 @@ textarea.input{min-height:84px;resize:vertical}
 .d-read{background:linear-gradient(135deg,#7fb2f0,#2a75bb)}
 .d-sport{background:linear-gradient(135deg,#6fe0ab,#22a06b)}
 .d-quiz{background:linear-gradient(135deg,#b98ff0,#7a45cf)}
+.d-cuoti{background:linear-gradient(135deg,#5ad1d6,#168aad)}
 .d-mk{background:linear-gradient(135deg,#e8846c,#c0392b)}
 
 /* ================= 任务列表 ================= */
@@ -548,6 +549,7 @@ textarea.input{min-height:84px;resize:vertical}
   .grid.g3.est-row{grid-template-columns:repeat(3,1fr) !important}
   .stats-grid{grid-template-columns:repeat(2,1fr);gap:8px;row-gap:12px}
   .daily-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .daily-strip .d-card:last-child{grid-column:span 2}
   .tabbar{display:none}
   .tab-item{
     flex:1;border:none;background:transparent;padding:6px 2px;display:flex;flex-direction:column;align-items:center;
