@@ -632,6 +632,9 @@ PW.viewSettings = (function () {
         tag: U.$('#ctTag', root).value,
         repeat: U.$('#ctRep', root).value,
         date: U.$('#ctDate', root).value || U.todayStr(),
+        startDate: U.todayStr(),
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
         active: true
       };
       PW.store.state.config.customTasks.push(ct);
