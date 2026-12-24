@@ -396,6 +396,22 @@ PW.store = (function () {
       default: return false;
     }
   }
+  /** 重复任务在指定日期生效的内容：取 from <= dateStr 中最近一次「修改今日及之后」的覆盖。
+      edits 为空时完全沿用定义原始内容；历史日期自动保持旧内容。 */
+  function customTaskContentOn(ct, dateStr) {
+    const out = { title: ct.title, subject: ct.subject || 'other', tag: ct.tag || 'home' };
+    if (!Array.isArray(ct.edits) || !ct.edits.length) return out;
+    let best = null;
+    ct.edits.forEach((e) => {
+      if (e && e.from && dateStr >= e.from && (!best || e.from >= best.from)) best = e;
+    });
+    if (best) {
+      if (best.title != null) out.title = best.title;
+      if (best.subject != null) out.subject = best.subject;
+      if (best.tag != null) out.tag = best.tag;
+    }
+    return out;
+  }
   function clampMonthDay(md, month, year) {
     md = parseInt(md, 10) || 1;
     if (md < 1) md = 1;
@@ -512,11 +528,12 @@ PW.store = (function () {
       if (list.some((t) => t.customId === ct.id || t.id === instId)) return;
       /* 重复任务实例使用确定性 id：所有设备同一天对同一自定义任务生成相同 id，
          云端按 id 合并时自然去重，不会再出现多条。 */
+      const content = customTaskContentOn(ct, dateStr);
       list.push({
-        id: instId, customId: ct.id, title: ct.title, subject: ct.subject || 'other',
-        tag: ct.tag || 'home', done: false, doneAt: '', feeling: '', note: '',
+        id: instId, customId: ct.id, title: content.title, subject: content.subject,
+        tag: content.tag, done: false, doneAt: '', feeling: '', note: '',
         locked: ct.locked !== false, source: ct.source || (ct.locked === false ? 'manual' : 'parent'),
-        repeat: ct.repeat, createdAt: Date.now()
+        repeat: ct.repeat, createdAt: Date.now(), updatedAt: Date.now()
       });
       changed = true;
     });
@@ -677,6 +694,40 @@ PW.store = (function () {
         } else keep.push(t);
       });
       if (keep.length !== l.length) state.tasks[d] = keep;
+    });
+    save();
+    return true;
+  }
+  /** 从某天起修改重复任务的内容（标题/科目/标签），保留该天之前的历史与已完成记录。
+     通过定义上的 edits 分段覆盖实现：未来日期由 tasksOf 按新内容注入，
+     该日及以后已注入的未完成实例同步更新，已完成的真实记录一律不改。 */
+  function updateRecurringFrom(customId, fromDateStr, patch) {
+    const ct = (state.config.customTasks || []).find((x) => x.id === customId);
+    if (!ct || !fromDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(fromDateStr) || !patch) return false;
+    const edit = {
+      from: fromDateStr,
+      title: patch.title != null ? String(patch.title).trim().slice(0, 120) : ct.title,
+      subject: patch.subject || ct.subject || 'other',
+      tag: patch.tag || ct.tag || 'home'
+    };
+    if (!edit.title) return false;
+    ct.edits = (ct.edits || []).filter((e) => e && e.from !== fromDateStr);
+    ct.edits.push(edit);
+    ct.edits.sort((a, b) => a.from.localeCompare(b.from));
+    ct.updatedAt = Date.now();
+    touchConfig();
+    Object.keys(state.tasks).forEach((d) => {
+      if (d < fromDateStr) return;               // 之前的历史记录全部保留
+      const l = state.tasks[d];
+      if (!Array.isArray(l)) return;
+      const c = customTaskContentOn(ct, d);
+      l.forEach((t) => {
+        if (!t || t.done === true) return;        // 已完成记录不篡改
+        if (t.customId === customId || (t.id && t.id === 'ct_' + customId + '_' + d)) {
+          t.title = c.title; t.subject = c.subject; t.tag = c.tag;
+          t.updatedAt = Date.now();
+        }
+      });
     });
     save();
     return true;
@@ -1975,7 +2026,7 @@ PW.store = (function () {
     load, save, replaceAll, resetAll, on, emit, defaultConfig, touchConfig,
     award, spend, log,
     todayKey, tasksOf, addTasks, updateTask, removeTask, completeTask, updateTaskCompletion, undoTask, customTaskDue,
-    addRecurringTask, removeRecurringDef, repeatDetail, skipRecurringDay, stopRecurringFrom,
+    addRecurringTask, removeRecurringDef, repeatDetail, skipRecurringDay, stopRecurringFrom, updateRecurringFrom,
     trashRecord, getTrash, restoreTrash, purgeTrash, emptyTrash,
     addMistake, getMistakes, fixMistake, toggleMistake, deleteMistake, clearFixedMistakes,
     addRedeemLog, getRedeemLog,

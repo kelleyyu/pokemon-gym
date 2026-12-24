@@ -426,6 +426,18 @@ PW.viewTasks = (function () {
       { key: 'english', name: '🔤 英语' }, { key: 'other', name: '📌 其他' }
     ];
     const subs = EDIT_SUBS;
+    const ct = t.customId ? recurringDefOf(t.customId) : null;
+    const isRecurring = !!(ct && ct.repeat && ct.repeat !== 'once' && ct.active !== false);
+    const dayLabel = isToday() ? '今日' : dateKey();
+    let scope = 'today';
+    const scopeHtml = isRecurring
+      ? '<div class="field"><label>修改范围</label>' +
+        '<div class="chips" id="edScope">' +
+        '<button type="button" class="chip on" data-scope="today">只修改' + dayLabel + '任务</button>' +
+        '<button type="button" class="chip" data-scope="from">修改' + dayLabel + '及之后的任务</button>' +
+        '</div><p class="hint">「只修改」只改这一天；「及之后」从' + dayLabel + '起按新内容自动出现，' +
+        dayLabel + '之前与已完成的历史记录保持不变。</p></div>'
+      : '';
     U.modal({
       title: '编辑作业',
       body: '<div class="field"><label>内容</label><input class="input" id="edTitle" value="' + U.esc(t.title) + '"></div>' +
@@ -433,20 +445,37 @@ PW.viewTasks = (function () {
         subs.map((s) => '<option value="' + s.key + '"' + (s.key === t.subject ? ' selected' : '') + '>' + s.name + '</option>').join('') +
         '</select></div><div class="field" style="flex:1"><label>标签</label><select class="input" id="edTag">' +
         '<option value="school"' + (t.tag === 'school' ? ' selected' : '') + '>🏫 学校</option>' +
-        '<option value="home"' + (t.tag === 'home' ? ' selected' : '') + '>🏠 家庭</option></select></div></div>',
+        '<option value="home"' + (t.tag === 'home' ? ' selected' : '') + '>🏠 家庭</option></select></div></div>' +
+        scopeHtml,
       ops: [
         { text: '取消', cls: 'btn-ghost' },
         {
           text: '保存', cls: 'btn-primary', onClick: (close, card) => {
-            PW.store.updateTask(id, {
+            const patch = {
               title: U.$('#edTitle', card).value.trim() || t.title,
               subject: U.$('#edSub', card).value,
               tag: U.$('#edTag', card).value
-            }, dateKey());
-            close(); PW.app.rerender(); U.toast('已保存', 'good');
+            };
+            if (isRecurring && scope === 'from') {
+              PW.store.updateRecurringFrom(t.customId, dateKey(), patch);
+            } else {
+              PW.store.updateTask(id, patch, dateKey());
+            }
+            close(); PW.app.rerender();
+            U.toast(isRecurring && scope === 'from' ? '已修改' + dayLabel + '及之后的重复任务' : '已保存', 'good');
           }
         }
-      ]
+      ],
+      onMount: (card) => {
+        if (!isRecurring) return;
+        U.$$('#edScope .chip', card).forEach((b) => {
+          b.onclick = () => {
+            U.$$('#edScope .chip', card).forEach((x) => x.classList.remove('on'));
+            b.classList.add('on');
+            scope = b.dataset.scope;
+          };
+        });
+      }
     });
   }
 
@@ -495,7 +524,7 @@ PW.viewTasks = (function () {
       '<div class="field" style="display:none" id="rcYearWrap"><label>每年几月几号</label>' +
       '<div class="row"><select class="input" id="rcYearMonth">' + monthOpts + '</select>' +
       '<input class="input" id="rcYearDay" type="number" min="1" max="31" value="' + todayDate + '" style="max-width:120px"></div></div>' +
-      '<p class="hint">设置后，任务从当天起在对应日期自动出现在「今日任务」，每天独立打卡，不会倒灌以前的日期。可随时在任务右侧删除（今天不显示 / 取消今天及以后重复 / 取消全部重复）。</p>';
+      '<p class="hint">设置后，任务从当天起在对应日期自动出现在「今日任务」，每天独立打卡，不会倒灌以前的日期。可随时在任务右侧编辑（只改今日 / 改今日及之后）或删除（今天不显示 / 取消今天及以后重复 / 取消全部重复）。</p>';
 
     U.modal({
       title: '🔁 添加重复任务',
