@@ -40,7 +40,7 @@ body{
 }
 .hidden{display:none !important}
 button{font-family:inherit}
-input,select,textarea{font-family:inherit;font-size:15px}
+input,select,textarea{font-family:inherit;font-size:16px}
 h1,h2,h3,h4{margin:0}
 a{color:var(--pk-blue)}
 
@@ -803,3 +803,9 @@ textarea.input{min-height:84px;resize:vertical}
 .pet-stage-3d > .progress i{background:linear-gradient(90deg,#4ade80,#22c55e,#16a34a)!important;box-shadow:0 0 8px rgba(74,222,128,.45)}
 
 @keyframes pwa-slide{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+
+/* iOS / iPadOS 软键盘兼容：输入框字号 ≥16px，避免聚焦时缩放被抑制导致键盘不弹 */
+@media(pointer:coarse),(max-width:1024px){
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  select,textarea{font-size:16px!important}
+}
