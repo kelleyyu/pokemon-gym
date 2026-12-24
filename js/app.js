@@ -274,6 +274,20 @@ PW.app = (function () {
     if (bell) bell.onclick = openNotifications;
     const aiBtn = document.getElementById('aiBtn');
     if (aiBtn) aiBtn.onclick = () => { if (PW.petwidget && PW.petwidget.openChat) PW.petwidget.openChat(); };
+
+    /* 触屏设备（PAD/手机）点击文本输入框时，在真实用户手势里主动聚焦，
+       兼容 iPadOS / PWA 独立模式下点击不自动弹软键盘的情况。 */
+    if ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) {
+      const TEXT_TYPES = { text: 1, password: 1, number: 1, search: 1, tel: 1, email: 1, url: 1 };
+      document.addEventListener('pointerdown', (e) => {
+        const el = e.target;
+        if (!el || el.readOnly || el.disabled) return;
+        const isText = el.tagName === 'TEXTAREA' ||
+          (el.tagName === 'INPUT' && TEXT_TYPES[(el.type || 'text').toLowerCase()]);
+        if (!isText || document.activeElement === el) return;
+        try { el.focus({ preventScroll: true }); } catch (_) { try { el.focus(); } catch (__) {} }
+      }, true);
+    }
   }
   function closeDrawer() {
     const sb = document.querySelector('.sidebar');
