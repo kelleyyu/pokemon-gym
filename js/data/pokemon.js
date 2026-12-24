@@ -6,8 +6,10 @@
  * ========================================================= */
 PW.pokemon = (function () {
 
-  /* 官方立绘源（国内用 jsDelivr，raw 作兜底） */
-  const ART_JS = 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/';
+  /* 官方立绘：已本地化到 img/art/{no}.png（与网页同源，不依赖第三方 CDN）；
+     仅当本地偶发缺失时，才依次回退 CDN。 */
+  const ART_LOCAL = 'img/art/';
+  const ART_JS = 'https://gcore.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/';
   const ART_RAW = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/';
 
   /* ---------- 全图鉴（预生成） ---------- */
@@ -146,12 +148,16 @@ PW.pokemon = (function () {
   const BOX_POOL = DEX.filter((p) => catchStage(p.id) === 0).map((p) => p.id);
 
   /* ---------- 渲染（官方立绘 + 装扮） ---------- */
-  function artUrl(no) { return ART_JS + no + '.png'; }
+  function artUrl(no) { return ART_LOCAL + no + '.png'; }
 
-  /** 图片加载失败兜底：先换 raw，再换 🔴 占位 */
+  /** 图片加载失败兜底：本地缺失时依次换 CDN，仍失败才显示 🔴 占位 */
   function imgError(img) {
-    if (img.dataset.fb !== '1') {
+    const fb = img.dataset.fb || '0';
+    if (fb === '0') {
       img.dataset.fb = '1';
+      img.src = ART_JS + img.dataset.no + '.png';
+    } else if (fb === '1') {
+      img.dataset.fb = '2';
       img.src = ART_RAW + img.dataset.no + '.png';
     } else {
       img.onerror = null;
