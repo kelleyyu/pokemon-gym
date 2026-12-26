@@ -275,18 +275,20 @@ PW.app = (function () {
     const aiBtn = document.getElementById('aiBtn');
     if (aiBtn) aiBtn.onclick = () => { if (PW.petwidget && PW.petwidget.openChat) PW.petwidget.openChat(); };
 
-    /* 触屏设备（PAD/手机）点击文本输入框时，在真实用户手势里主动聚焦，
-       兼容 iPadOS / PWA 独立模式下点击不自动弹软键盘的情况。 */
+    /* 触屏设备（PAD/手机）的软键盘兜底：
+       不在 pointerdown/touchstart 捕获阶段抢先 focus（iPadOS 上 focus({preventScroll:true})
+       会打断原生点击手势，导致软键盘反而不弹）。仅在 click 冒泡阶段、浏览器没有自动聚焦时，
+       用不带任何参数的 focus() 温和补一次，且排除只读与复选框。 */
     if ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) {
       const TEXT_TYPES = { text: 1, password: 1, number: 1, search: 1, tel: 1, email: 1, url: 1 };
-      document.addEventListener('pointerdown', (e) => {
+      document.addEventListener('click', (e) => {
         const el = e.target;
         if (!el || el.readOnly || el.disabled) return;
         const isText = el.tagName === 'TEXTAREA' ||
           (el.tagName === 'INPUT' && TEXT_TYPES[(el.type || 'text').toLowerCase()]);
         if (!isText || document.activeElement === el) return;
-        try { el.focus({ preventScroll: true }); } catch (_) { try { el.focus(); } catch (__) {} }
-      }, true);
+        try { el.focus(); } catch (_) {}
+      });
     }
   }
   function closeDrawer() {
